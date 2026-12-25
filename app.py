@@ -1,3 +1,4 @@
+import base64
 import math
 from collections import Counter
 
@@ -12,246 +13,160 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
 
-    .stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3,
-    .stApp h4, .stApp span, .stApp input, .stApp button {
-        font-family: 'Cairo', sans-serif;
-    }
+def _background_uri():
+    circles = []
+    for n in range(1, 9):
+        r = 190 / n
+        for cx, cy in ((r, 0), (-r, 0), (0, r), (0, -r)):
+            circles.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}"/>')
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-400 -400 800 800" fill="none" '
+        'stroke="#3b5b8c" stroke-width="1.2" opacity="0.13">'
+        + "".join(circles)
+        + '<path d="M-400 0H400M0-400V400"/></svg>'
+    )
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
-    .stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3,
-    .stApp h4, .stApp span {
-        direction: rtl;
-        text-align: right;
-    }
 
-    [data-testid="stDataFrame"], [data-testid="stDataFrame"] * {
-        direction: ltr !important;
-    }
+def _theme():
+    try:
+        t = st.context.theme.type
+        return t if t in ("light", "dark") else None
+    except Exception:
+        return None
 
-    [data-testid="stMetricValue"], [data-testid="stMetricLabel"] {
-        direction: rtl;
-        text-align: right;
-    }
 
-    /* إبقاء زر/سهم فتح وإغلاق الشريط الجانبي ظاهراً وواضحاً في الوضعين */
-    header[data-testid="stHeader"] {
-        background: transparent;
-    }
+THEME = _theme()
+IS_DARK = THEME == "dark"
 
-    [data-testid="stSidebarCollapseButton"],
-    [data-testid="stSidebarCollapsedControl"],
-    [data-testid="stExpandSidebarButton"],
-    button[kind="header"] {
-        display: inline-flex !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-        color: #1f2937 !important;
-        background-color: rgba(255, 255, 255, 0.92) !important;
-        border: 1px solid rgba(59, 91, 140, 0.35) !important;
-        border-radius: 8px !important;
-        z-index: 999999 !important;
-    }
+LIGHT = """--bg:#fafafa;--text:#1f2937;--muted:#6b7280;--card:#ffffff;--border:#e5e7eb;
+--accent:#3b5b8c;--accent-text:#3b5b8c;--cell:#f3f4f6;--input:#ffffff;--tab:#4b5563;
+--err-bg:#fee2e2;--err-bd:#dc2626;--ok-bg:#dcfce7;--ok-bd:#16a34a;
+--warn-bg:#fef3c7;--warn-bd:#d97706;--info-bg:#dbeafe;--info-bd:#2563eb;"""
+DARK = """--bg:#0e1117;--text:#e5e7eb;--muted:#9ca3af;--card:#1a1f2b;--border:#374151;
+--accent:#3b5b8c;--accent-text:#8fb3f0;--cell:#232a38;--input:#1a1f2b;--tab:#9ca3af;
+--err-bg:#450a0a;--err-bd:#f87171;--ok-bg:#052e16;--ok-bd:#4ade80;
+--warn-bg:#451a03;--warn-bd:#fbbf24;--info-bg:#172554;--info-bd:#60a5fa;"""
 
-    [data-testid="stSidebarCollapseButton"] svg,
-    [data-testid="stSidebarCollapsedControl"] svg,
-    [data-testid="stExpandSidebarButton"] svg {
-        color: #1f2937 !important;
-        fill: #1f2937 !important;
-    }
+if THEME == "dark":
+    VARS = f":root{{{DARK}color-scheme:dark;}}"
+elif THEME == "light":
+    VARS = f":root{{{LIGHT}color-scheme:light;}}"
+else:
+    VARS = (f":root{{{LIGHT}color-scheme:light dark;}}"
+            f"@media (prefers-color-scheme: dark){{:root{{{DARK}}}}}")
 
-    .stApp {
-        background: #fafafa url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii00MDAgLTQwMCA4MDAgODAwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYjViOGMiIHN0cm9rZS13aWR0aD0iMS4yIiBvcGFjaXR5PSIwLjEzIj48Y2lyY2xlIGN4PSIxOTAuMCIgY3k9IjAuMCIgcj0iMTkwLjAiLz48Y2lyY2xlIGN4PSItMTkwLjAiIGN5PSIwLjAiIHI9IjE5MC4wIi8+PGNpcmNsZSBjeD0iMC4wIiBjeT0iMTkwLjAiIHI9IjE5MC4wIi8+PGNpcmNsZSBjeD0iMC4wIiBjeT0iLTE5MC4wIiByPSIxOTAuMCIvPjxjaXJjbGUgY3g9Ijk1LjAiIGN5PSIwLjAiIHI9Ijk1LjAiLz48Y2lyY2xlIGN4PSItOTUuMCIgY3k9IjAuMCIgcj0iOTUuMCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9Ijk1LjAiIHI9Ijk1LjAiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItOTUuMCIgcj0iOTUuMCIvPjxjaXJjbGUgY3g9IjYzLjMiIGN5PSIwLjAiIHI9IjYzLjMiLz48Y2lyY2xlIGN4PSItNjMuMyIgY3k9IjAuMCIgcj0iNjMuMyIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjYzLjMiIHI9IjYzLjMiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItNjMuMyIgcj0iNjMuMyIvPjxjaXJjbGUgY3g9IjQ3LjUiIGN5PSIwLjAiIHI9IjQ3LjUiLz48Y2lyY2xlIGN4PSItNDcuNSIgY3k9IjAuMCIgcj0iNDcuNSIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjQ3LjUiIHI9IjQ3LjUiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItNDcuNSIgcj0iNDcuNSIvPjxjaXJjbGUgY3g9IjM4LjAiIGN5PSIwLjAiIHI9IjM4LjAiLz48Y2lyY2xlIGN4PSItMzguMCIgY3k9IjAuMCIgcj0iMzguMCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjM4LjAiIHI9IjM4LjAiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMzguMCIgcj0iMzguMCIvPjxjaXJjbGUgY3g9IjMxLjciIGN5PSIwLjAiIHI9IjMxLjciLz48Y2lyY2xlIGN4PSItMzEuNyIgY3k9IjAuMCIgcj0iMzEuNyIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjMxLjciIHI9IjMxLjciLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMzEuNyIgcj0iMzEuNyIvPjxjaXJjbGUgY3g9IjI3LjEiIGN5PSIwLjAiIHI9IjI3LjEiLz48Y2lyY2xlIGN4PSItMjcuMSIgY3k9IjAuMCIgcj0iMjcuMSIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjI3LjEiIHI9IjI3LjEiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMjcuMSIgcj0iMjcuMSIvPjxjaXJjbGUgY3g9IjIzLjgiIGN5PSIwLjAiIHI9IjIzLjgiLz48Y2lyY2xlIGN4PSItMjMuOCIgY3k9IjAuMCIgcj0iMjMuOCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjIzLjgiIHI9IjIzLjgiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMjMuOCIgcj0iMjMuOCIvPjxwYXRoIGQ9Ik0tNDAwIDBINDAwTTAtNDAwVjQwMCIvPjwvc3ZnPg==") no-repeat fixed left -220px bottom -220px / 780px;
-        color: #1f2937;
-    }
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+__VARS__
 
-    .stApp h1, .stApp h2, .stApp h3, .stApp [data-testid="stMain"] p,
-    .stApp [data-testid="stMain"] label {
-        color: #1f2937;
-    }
+.stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3,
+.stApp h4, .stApp span {direction: rtl; text-align: right;}
+[data-testid="stDataFrame"], [data-testid="stDataFrame"] * {direction: ltr !important;}
+[data-testid="stMetricValue"], [data-testid="stMetricLabel"] {direction: rtl; text-align: right;}
+[data-testid="stSidebar"][aria-expanded="false"],
+[data-testid="stSidebar"][aria-expanded="false"] * {
+    display: none !important; width: 0 !important; min-width: 0 !important;
+    border: none !important; box-shadow: none !important;
+}
+[data-testid="stSidebarResizeHandle"],
+[data-testid="stSidebar"] > div:last-child {display: none !important;}
 
-    .block-container {
-        max-width: 1050px;
-        padding-top: 2.5rem;
-    }
+.stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+.stApp input, .stApp button {font-family: 'Cairo', sans-serif;}
+.stApp {background: var(--bg) url("__BG__") no-repeat fixed left -220px bottom -220px / 780px;
+    color: var(--text);}
+.stApp h1, .stApp h2, .stApp h3, .stApp [data-testid="stMain"] p,
+.stApp [data-testid="stMain"] label, .stApp [data-testid="stMain"] span {color: var(--text);}
+header[data-testid="stHeader"] {background: transparent;}
+.block-container {max-width: 1050px; padding-top: 2.5rem;}
 
-    .hero {
-        text-align: center;
-        border-bottom: 3px double #3b5b8c;
-        margin-bottom: 30px;
-        padding-bottom: 16px;
-    }
-    .stApp .hero h1 {
-        font-size: clamp(1.4rem, 2.8vw, 2rem);
-        font-weight: 700;
-        line-height: 1.6;
-        margin: 0;
-        padding: 0;
-        text-align: center;
-    }
-    .stApp [data-testid="stMain"] .hero p {
-        color: #6b7280;
-        margin: 6px 0 0;
-        text-align: center;
-    }
-    .stApp [data-testid="stMain"] .hero p.org {
-        color: #3b5b8c;
-        font-weight: 600;
-        margin: 0 0 6px;
-    }
+.hero {text-align: center; border-bottom: 3px double var(--accent-text);
+    margin-bottom: 30px; padding-bottom: 16px;}
+.stApp .hero h1 {font-size: clamp(1.4rem, 2.8vw, 2rem); font-weight: 700;
+    line-height: 1.6; margin: 0; padding: 0; text-align: center;}
+.stApp [data-testid="stMain"] .hero p {color: var(--muted); margin: 6px 0 0; text-align: center;}
+.stApp [data-testid="stMain"] .hero p.org {color: var(--accent-text); font-weight: 600;
+    letter-spacing: 0; margin: 0 0 6px;}
 
-    .stTextInput [data-baseweb="input"] {
-        background: #fff;
-        border: 1px solid #d1d5db;
-        border-radius: 8px;
-    }
-    .stTextInput [data-baseweb="input"]:focus-within {
-        border-color: #3b5b8c;
-    }
-    .stTextInput input {
-        background: #fff;
-        color: #1f2937;
-    }
+.stTextInput [data-baseweb="input"] {background: var(--input); border: 1px solid var(--border);
+    border-radius: 8px;}
+.stTextInput [data-baseweb="input"]:focus-within {border-color: var(--accent-text);}
+.stTextInput input {background: var(--input); color: var(--text);}
+.stButton button {background: #3b5b8c; border: none; border-radius: 8px; padding: .5rem 2rem;}
+.stButton button:hover {background: #2f4970;}
+.stApp .stButton button p {color: #fff !important; font-weight: 600;}
 
-    .stButton button {
-        background: #3b5b8c;
-        border: none;
-        border-radius: 8px;
-        padding: .5rem 2rem;
-    }
-    .stButton button:hover {
-        background: #2f4970;
-    }
-    .stApp .stButton button p {
-        color: #fff !important;
-        font-weight: 600;
-    }
+.stTabs [data-baseweb="tab-list"] {direction: rtl; gap: 28px; justify-content: center;
+    border-bottom: 1px solid var(--border);}
+.stTabs [data-baseweb="tab"] p {color: var(--tab) !important;}
+.stTabs [aria-selected="true"] p {color: var(--accent-text) !important; font-weight: 700;}
+.stTabs [data-baseweb="tab-highlight"] {background: var(--accent-text);}
+.stTabs [data-baseweb="tab-panel"] {padding-top: 18px;}
 
-    .stTabs [data-baseweb="tab-list"] {
-        direction: rtl;
-        gap: 28px;
-        justify-content: center;
-        border-bottom: 1px solid #e5e7eb;
-    }
-    .stTabs [aria-selected="true"] p {
-        color: #3b5b8c !important;
-        font-weight: 700;
-    }
-    .stTabs [data-baseweb="tab-highlight"] {
-        background: #3b5b8c;
-    }
-    .stTabs [data-baseweb="tab-panel"] {
-        padding-top: 18px;
-    }
+[data-testid="stMetric"], [data-testid="stExpander"] details {background: var(--card);
+    border: 1px solid var(--border) !important; border-radius: 10px;}
+[data-testid="stMetric"] {padding: 14px 18px;}
+[data-testid="stMetricValue"], [data-testid="stMetricLabel"],
+[data-testid="stMetricValue"] *, [data-testid="stMetricLabel"] *,
+[data-testid="stExpander"] summary, [data-testid="stExpander"] summary * {color: var(--text) !important;}
 
-    [data-testid="stMetric"], [data-testid="stExpander"] details {
-        background: #fff;
-        border: 1px solid #e5e7eb !important;
-        border-radius: 10px;
-    }
-    [data-testid="stMetric"] {
-        padding: 14px 18px;
-    }
+.result {direction: rtl; text-align: right; font-size: 1.3rem; background: var(--card);
+    border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px;
+    margin-bottom: 14px; word-break: break-word; color: var(--text);}
 
-    .result {
-        direction: rtl;
-        text-align: right;
-        font-size: 1.3rem;
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        padding: 14px 18px;
-        margin-bottom: 14px;
-        word-break: break-word;
-        color: #1f2937;
-    }
+[data-testid="stSidebar"] {background: var(--card); border-left: 1px solid var(--border);}
+.stApp [data-testid="stSidebar"] :is(h2, h3, p, label, span) {color: var(--text);}
+.stApp .katex, .stApp .katex * {direction: ltr !important;}
+.stApp [data-testid="stSidebar"] .side-title {background: #3b5b8c; color: #fff;
+    text-align: center; font-weight: 700; border-radius: 8px; padding: 6px; margin: 6px 0;}
+.grid {display: flex; flex-direction: column; gap: 4px; direction: ltr;}
+.cell {display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--cell); border: 1px solid var(--border); border-radius: 6px;
+    padding: 3px 8px; overflow-x: auto;}
+.stApp [data-testid="stSidebar"] .cell span {direction: ltr; white-space: nowrap;
+    font-family: monospace; font-size: .75rem;}
+.stApp [data-testid="stSidebar"] .cell span.name {color: var(--accent-text); font-weight: 700;}
 
-    /* صناديق التنبيه والخطأ والنجاح: تباين واضح في الوضعين الفاتح والمظلم */
-    [data-testid="stAlert"] {
-        border-radius: 10px !important;
-        border-width: 1px !important;
-        border-style: solid !important;
-    }
-    [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
-    [data-testid="stAlert"] span,
-    [data-testid="stAlert"] div {
-        color: inherit !important;
-    }
-    div[data-baseweb="notification"][kind="error"],
-    [data-testid="stAlert"][data-baseweb="notification"] {
-        background-color: #fee2e2 !important;
-        border-color: #dc2626 !important;
-        color: #7f1d1d !important;
-    }
-    div[data-baseweb="notification"][kind="info"] {
-        background-color: #dbeafe !important;
-        border-color: #2563eb !important;
-        color: #1e3a8a !important;
-    }
-    div[data-baseweb="notification"][kind="warning"] {
-        background-color: #fef3c7 !important;
-        border-color: #d97706 !important;
-        color: #78350f !important;
-    }
-    div[data-baseweb="notification"][kind="positive"] {
-        background-color: #dcfce7 !important;
-        border-color: #16a34a !important;
-        color: #14532d !important;
-    }
+/* hide the whole sidebar when it is collapsed */
+.stApp [data-testid="stSidebar"][aria-expanded="false"],
+.stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stSidebar"],
+.stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stSidebar"]
+    {display: none !important;}
 
-    [data-testid="stSidebar"] {
-        background: #fff;
-        border-left: 1px solid #e5e7eb;
-    }
-    .stApp [data-testid="stSidebar"] :is(h2, h3, p, label, span) {
-        color: #1f2937;
-    }
-    .stApp .katex, .stApp .katex * {
-        direction: ltr !important;
-    }
-    .stApp [data-testid="stSidebar"] .side-title {
-        background: #3b5b8c;
-        color: #fff;
-        text-align: center;
-        font-weight: 700;
-        border-radius: 8px;
-        padding: 6px;
-        margin: 6px 0;
-    }
-    .grid {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        direction: ltr;
-    }
-    .cell {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        background: #f3f4f6;
-        border: 1px solid #e5e7eb;
-        border-radius: 6px;
-        padding: 3px 8px;
-        overflow-x: auto;
-    }
-    .stApp [data-testid="stSidebar"] .cell span {
-        direction: ltr;
-        white-space: nowrap;
-        font-family: monospace;
-        font-size: .75rem;
-    }
-    .stApp [data-testid="stSidebar"] .cell span.name {
-        color: #3b5b8c;
-        font-weight: 700;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+/* سهم الشريط الجانبي */
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapsedControl"] button,
+header[data-testid="stHeader"] button {
+    display: inline-flex !important; visibility: visible !important; opacity: 1 !important;
+    color: var(--text) !important; background: var(--card) !important;
+    border: 1px solid var(--border) !important; border-radius: 8px !important;
+    z-index: 999999 !important;
+}
+[data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stExpandSidebarButton"] svg,
+[data-testid="stSidebarCollapsedControl"] svg,
+header[data-testid="stHeader"] button svg {color: var(--text) !important; fill: var(--text) !important;}
+
+/* رسائل الخطأ والنجاح والتنبيه والمعلومة */
+[data-testid="stAlert"] {background: var(--cell) !important; border: 1px solid var(--border) !important;
+    border-radius: 10px !important;}
+[data-testid="stAlert"] * {color: var(--text) !important;}
+[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) {
+    background: var(--err-bg) !important; border-color: var(--err-bd) !important;}
+[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) {
+    background: var(--ok-bg) !important; border-color: var(--ok-bd) !important;}
+[data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) {
+    background: var(--warn-bg) !important; border-color: var(--warn-bd) !important;}
+[data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) {
+    background: var(--info-bg) !important; border-color: var(--info-bd) !important;}
+</style>
+"""
+
+st.markdown(CSS.replace("__VARS__", VARS).replace("__BG__", _background_uri()), unsafe_allow_html=True)
 
 st.markdown(
     """
@@ -374,8 +289,14 @@ if st.button("إخفاء واسترجاع", type="primary"):
             grp = [padded_bits[i:i + m.k] for i in range(0, len(padded_bits), m.k)]
             counts = Counter(grp)
             labels = list(m.CODEBOOK.keys())
-            colors = ["#38BDF8", "#FBBF24", "#34D399", "#C084FC", "#FB7185", "#60A5FA", "#A3E635", "#F97316"] * len(labels)
-            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8))
+            if IS_DARK:
+                colors = ["#7aa2e0", "#a5c4f0", "#cbd5e1", "#e0b48a", "#7fc4a5", "#c9a0c6", "#e5c866", "#94a3b8"] * len(labels)
+                FG, BG = "#e5e7eb", "#0e1117"
+            else:
+                colors = ["#3b5b8c", "#7a9cc6", "#8a8f98", "#b08968", "#5f8575", "#9d7a9a", "#c2a14d", "#4b5563"] * len(labels)
+                FG, BG = "#1f2937", "#ffffff"
+
+            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8), facecolor=BG)
 
             for ax, fn, title in (
                 (ax1, lambda z: z, "Before: states z"),
@@ -383,40 +304,27 @@ if st.button("إخفاء واسترجاع", type="primary"):
             ):
                 for g, c in counts.items():
                     p = fn(m.CODEBOOK[g])
-                    ax.scatter(
-                        p.real,
-                        p.imag,
-                        s=60 + 50 * c,
-                        color=colors[labels.index(g)],
-                        alpha=0.9,
-                        edgecolors="#1e293b",
-                        linewidths=0.6,
-                    )
-                    ax.annotate(
-                        f"{g} x{c}",
-                        (p.real, p.imag),
-                        textcoords="offset points",
-                        xytext=(8, 8),
-                        fontsize=9,
-                    )
-                ax.set_title(title, fontweight="bold", color="#1f2937")
+                    ax.scatter(p.real, p.imag, s=60 + 50 * c,
+                               color=colors[labels.index(g)], alpha=0.85)
+                    ax.annotate(f"{g} x{c}", (p.real, p.imag),
+                                textcoords="offset points", xytext=(8, 8), fontsize=9,
+                                color=FG)
+                ax.set_facecolor(BG)
+                ax.set_title(title, fontweight="bold", color=FG)
                 ax.spines[["top", "right"]].set_visible(False)
-                ax.set_xlabel("Re")
-                ax.set_ylabel("Im")
+                for sp in ax.spines.values():
+                    sp.set_color(FG)
+                ax.set_xlabel("Re", color=FG)
+                ax.set_ylabel("Im", color=FG)
+                ax.tick_params(colors=FG)
                 ax.axhline(0, color="gray", lw=0.5)
                 ax.axvline(0, color="gray", lw=0.5)
                 ax.grid(alpha=0.3)
 
             if noise:
-                ax2.scatter(
-                    [p.real for p in received],
-                    [p.imag for p in received],
-                    color="black",
-                    marker="x",
-                    s=25,
-                    label="received (noisy)",
-                )
-                ax2.legend(fontsize=8)
+                ax2.scatter([p.real for p in received], [p.imag for p in received],
+                            color=FG, marker="x", s=25, label="received (noisy)")
+                ax2.legend(fontsize=8, facecolor=BG, labelcolor=FG)
 
             fig.tight_layout()
             st.pyplot(fig)
