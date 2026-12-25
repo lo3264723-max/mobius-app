@@ -1,5 +1,7 @@
 import math
+from collections import Counter
 
+import matplotlib.pyplot as plt
 import streamlit as st
 
 import model as m
@@ -13,84 +15,239 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3,
-    .stApp h4, .stApp span {direction: rtl; text-align: right;}
-    [data-testid="stDataFrame"], [data-testid="stDataFrame"] * {direction: ltr !important;}
-    [data-testid="stMetricValue"], [data-testid="stMetricLabel"] {direction: rtl; text-align: right;}
-    [data-testid="stSidebar"][aria-expanded="false"],
-[data-testid="stSidebar"][aria-expanded="false"] * {
-    display: none !important;
-    width: 0 !important;
-    min-width: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-}
-[data-testid="stSidebarResizeHandle"],
-[data-testid="stSidebar"] > div:last-child {
-    display: none !important;
-}
     @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
-    .stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-    .stApp input, .stApp button {font-family: 'Cairo', sans-serif;}
-    .stApp {background: #fafafa url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii00MDAgLTQwMCA4MDAgODAwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYjViOGMiIHN0cm9rZS13aWR0aD0iMS4yIiBvcGFjaXR5PSIwLjEzIj48Y2lyY2xlIGN4PSIxOTAuMCIgY3k9IjAuMCIgcj0iMTkwLjAiLz48Y2lyY2xlIGN4PSItMTkwLjAiIGN5PSIwLjAiIHI9IjE5MC4wIi8+PGNpcmNsZSBjeD0iMC4wIiBjeT0iMTkwLjAiIHI9IjE5MC4wIi8+PGNpcmNsZSBjeD0iMC4wIiBjeT0iLTE5MC4wIiByPSIxOTAuMCIvPjxjaXJjbGUgY3g9Ijk1LjAiIGN5PSIwLjAiIHI9Ijk1LjAiLz48Y2lyY2xlIGN4PSItOTUuMCIgY3k9IjAuMCIgcj0iOTUuMCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9Ijk1LjAiIHI9Ijk1LjAiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItOTUuMCIgcj0iOTUuMCIvPjxjaXJjbGUgY3g9IjYzLjMiIGN5PSIwLjAiIHI9IjYzLjMiLz48Y2lyY2xlIGN4PSItNjMuMyIgY3k9IjAuMCIgcj0iNjMuMyIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjYzLjMiIHI9IjYzLjMiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItNjMuMyIgcj0iNjMuMyIvPjxjaXJjbGUgY3g9IjQ3LjUiIGN5PSIwLjAiIHI9IjQ3LjUiLz48Y2lyY2xlIGN4PSItNDcuNSIgY3k9IjAuMCIgcj0iNDcuNSIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjQ3LjUiIHI9IjQ3LjUiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItNDcuNSIgcj0iNDcuNSIvPjxjaXJjbGUgY3g9IjM4LjAiIGN5PSIwLjAiIHI9IjM4LjAiLz48Y2lyY2xlIGN4PSItMzguMCIgY3k9IjAuMCIgcj0iMzguMCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjM4LjAiIHI9IjM4LjAiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMzguMCIgcj0iMzguMCIvPjxjaXJjbGUgY3g9IjMxLjciIGN5PSIwLjAiIHI9IjMxLjciLz48Y2lyY2xlIGN4PSItMzEuNyIgY3k9IjAuMCIgcj0iMzEuNyIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjMxLjciIHI9IjMxLjciLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMzEuNyIgcj0iMzEuNyIvPjxjaXJjbGUgY3g9IjI3LjEiIGN5PSIwLjAiIHI9IjI3LjEiLz48Y2lyY2xlIGN4PSItMjcuMSIgY3k9IjAuMCIgcj0iMjcuMSIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjI3LjEiIHI9IjI3LjEiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMjcuMSIgcj0iMjcuMSIvPjxjaXJjbGUgY3g9IjIzLjgiIGN5PSIwLjAiIHI9IjIzLjgiLz48Y2lyY2xlIGN4PSItMjMuOCIgY3k9IjAuMCIgcj0iMjMuOCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjIzLjgiIHI9IjIzLjgiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMjMuOCIgcj0iMjMuOCIvPjxwYXRoIGQ9Ik0tNDAwIDBINDAwTTAtNDAwVjQwMCIvPjwvc3ZnPg==") no-repeat fixed left -220px bottom -220px / 780px;
-        color: #1f2937;}
+
+    .stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3,
+    .stApp h4, .stApp span, .stApp input, .stApp button {
+        font-family: 'Cairo', sans-serif;
+    }
+
+    .stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3,
+    .stApp h4, .stApp span {
+        direction: rtl;
+        text-align: right;
+    }
+
+    [data-testid="stDataFrame"], [data-testid="stDataFrame"] * {
+        direction: ltr !important;
+    }
+
+    [data-testid="stMetricValue"], [data-testid="stMetricLabel"] {
+        direction: rtl;
+        text-align: right;
+    }
+
+    /* إبقاء زر/سهم فتح وإغلاق الشريط الجانبي ظاهراً وواضحاً في الوضعين */
+    header[data-testid="stHeader"] {
+        background: transparent;
+    }
+
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="stExpandSidebarButton"],
+    button[kind="header"] {
+        display: inline-flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        color: #1f2937 !important;
+        background-color: rgba(255, 255, 255, 0.92) !important;
+        border: 1px solid rgba(59, 91, 140, 0.35) !important;
+        border-radius: 8px !important;
+        z-index: 999999 !important;
+    }
+
+    [data-testid="stSidebarCollapseButton"] svg,
+    [data-testid="stSidebarCollapsedControl"] svg,
+    [data-testid="stExpandSidebarButton"] svg {
+        color: #1f2937 !important;
+        fill: #1f2937 !important;
+    }
+
+    .stApp {
+        background: #fafafa url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii00MDAgLTQwMCA4MDAgODAwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYjViOGMiIHN0cm9rZS13aWR0aD0iMS4yIiBvcGFjaXR5PSIwLjEzIj48Y2lyY2xlIGN4PSIxOTAuMCIgY3k9IjAuMCIgcj0iMTkwLjAiLz48Y2lyY2xlIGN4PSItMTkwLjAiIGN5PSIwLjAiIHI9IjE5MC4wIi8+PGNpcmNsZSBjeD0iMC4wIiBjeT0iMTkwLjAiIHI9IjE5MC4wIi8+PGNpcmNsZSBjeD0iMC4wIiBjeT0iLTE5MC4wIiByPSIxOTAuMCIvPjxjaXJjbGUgY3g9Ijk1LjAiIGN5PSIwLjAiIHI9Ijk1LjAiLz48Y2lyY2xlIGN4PSItOTUuMCIgY3k9IjAuMCIgcj0iOTUuMCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9Ijk1LjAiIHI9Ijk1LjAiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItOTUuMCIgcj0iOTUuMCIvPjxjaXJjbGUgY3g9IjYzLjMiIGN5PSIwLjAiIHI9IjYzLjMiLz48Y2lyY2xlIGN4PSItNjMuMyIgY3k9IjAuMCIgcj0iNjMuMyIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjYzLjMiIHI9IjYzLjMiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItNjMuMyIgcj0iNjMuMyIvPjxjaXJjbGUgY3g9IjQ3LjUiIGN5PSIwLjAiIHI9IjQ3LjUiLz48Y2lyY2xlIGN4PSItNDcuNSIgY3k9IjAuMCIgcj0iNDcuNSIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjQ3LjUiIHI9IjQ3LjUiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItNDcuNSIgcj0iNDcuNSIvPjxjaXJjbGUgY3g9IjM4LjAiIGN5PSIwLjAiIHI9IjM4LjAiLz48Y2lyY2xlIGN4PSItMzguMCIgY3k9IjAuMCIgcj0iMzguMCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjM4LjAiIHI9IjM4LjAiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMzguMCIgcj0iMzguMCIvPjxjaXJjbGUgY3g9IjMxLjciIGN5PSIwLjAiIHI9IjMxLjciLz48Y2lyY2xlIGN4PSItMzEuNyIgY3k9IjAuMCIgcj0iMzEuNyIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjMxLjciIHI9IjMxLjciLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMzEuNyIgcj0iMzEuNyIvPjxjaXJjbGUgY3g9IjI3LjEiIGN5PSIwLjAiIHI9IjI3LjEiLz48Y2lyY2xlIGN4PSItMjcuMSIgY3k9IjAuMCIgcj0iMjcuMSIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjI3LjEiIHI9IjI3LjEiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMjcuMSIgcj0iMjcuMSIvPjxjaXJjbGUgY3g9IjIzLjgiIGN5PSIwLjAiIHI9IjIzLjgiLz48Y2lyY2xlIGN4PSItMjMuOCIgY3k9IjAuMCIgcj0iMjMuOCIvPjxjaXJjbGUgY3g9IjAuMCIgY3k9IjIzLjgiIHI9IjIzLjgiLz48Y2lyY2xlIGN4PSIwLjAiIGN5PSItMjMuOCIgcj0iMjMuOCIvPjxwYXRoIGQ9Ik0tNDAwIDBINDAwTTAtNDAwVjQwMCIvPjwvc3ZnPg==") no-repeat fixed left -220px bottom -220px / 780px;
+        color: #1f2937;
+    }
+
     .stApp h1, .stApp h2, .stApp h3, .stApp [data-testid="stMain"] p,
-    .stApp [data-testid="stMain"] label {color: #1f2937;}
-    header[data-testid="stHeader"] {background: transparent;}
-    .block-container {max-width: 1050px; padding-top: 2.5rem;}
+    .stApp [data-testid="stMain"] label {
+        color: #1f2937;
+    }
 
-    .hero {border-bottom: 1px solid #e5e7eb; margin-bottom: 24px; padding-bottom: 16px;}
-    .stApp .hero h1 {font-size: clamp(1.4rem, 2.8vw, 2rem); font-weight: 700;
-        line-height: 1.6; margin: 0; padding: 0;}
-    .stApp [data-testid="stMain"] .hero p {color: #6b7280; margin: 6px 0 0;}
+    .block-container {
+        max-width: 1050px;
+        padding-top: 2.5rem;
+    }
 
-    .stTextInput [data-baseweb="input"] {background: #fff; border: 1px solid #d1d5db;
-        border-radius: 8px;}
-    .stTextInput [data-baseweb="input"]:focus-within {border-color: #3b5b8c;}
-    .stTextInput input {background: #fff; color: #1f2937;}
-    .stButton button {background: #3b5b8c; border: none; border-radius: 8px; padding: .5rem 2rem;}
-    .stButton button:hover {background: #2f4970;}
-    .stApp .stButton button p {color: #fff !important; font-weight: 600;}
+    .hero {
+        text-align: center;
+        border-bottom: 3px double #3b5b8c;
+        margin-bottom: 30px;
+        padding-bottom: 16px;
+    }
+    .stApp .hero h1 {
+        font-size: clamp(1.4rem, 2.8vw, 2rem);
+        font-weight: 700;
+        line-height: 1.6;
+        margin: 0;
+        padding: 0;
+        text-align: center;
+    }
+    .stApp [data-testid="stMain"] .hero p {
+        color: #6b7280;
+        margin: 6px 0 0;
+        text-align: center;
+    }
+    .stApp [data-testid="stMain"] .hero p.org {
+        color: #3b5b8c;
+        font-weight: 600;
+        margin: 0 0 6px;
+    }
 
-    .stTabs [data-baseweb="tab-list"] {direction: rtl; gap: 28px; border-bottom: 1px solid #e5e7eb;}
-    .stTabs [aria-selected="true"] p {color: #3b5b8c !important; font-weight: 700;}
-    .stTabs [data-baseweb="tab-highlight"] {background: #3b5b8c;}
-    .stTabs [data-baseweb="tab-panel"] {padding-top: 18px;}
+    .stTextInput [data-baseweb="input"] {
+        background: #fff;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+    }
+    .stTextInput [data-baseweb="input"]:focus-within {
+        border-color: #3b5b8c;
+    }
+    .stTextInput input {
+        background: #fff;
+        color: #1f2937;
+    }
 
-    [data-testid="stMetric"], [data-testid="stExpander"] details {background: #fff;
-        border: 1px solid #e5e7eb !important; border-radius: 10px;}
-    [data-testid="stMetric"] {padding: 14px 18px;}
+    .stButton button {
+        background: #3b5b8c;
+        border: none;
+        border-radius: 8px;
+        padding: .5rem 2rem;
+    }
+    .stButton button:hover {
+        background: #2f4970;
+    }
+    .stApp .stButton button p {
+        color: #fff !important;
+        font-weight: 600;
+    }
 
-    .result {direction: rtl; text-align: right; font-size: 1.3rem; background: #fff;
-        border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 18px;
-        margin-bottom: 14px; word-break: break-word;}
+    .stTabs [data-baseweb="tab-list"] {
+        direction: rtl;
+        gap: 28px;
+        justify-content: center;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .stTabs [aria-selected="true"] p {
+        color: #3b5b8c !important;
+        font-weight: 700;
+    }
+    .stTabs [data-baseweb="tab-highlight"] {
+        background: #3b5b8c;
+    }
+    .stTabs [data-baseweb="tab-panel"] {
+        padding-top: 18px;
+    }
 
-    [data-testid="stSidebar"] {background: #fff; border-left: 1px solid #e5e7eb;}
-    .stApp [data-testid="stSidebar"] :is(h2, h3, p, label, span) {color: #1f2937;}
-    .params {direction: ltr; text-align: right; font-family: monospace; line-height: 2;
-        background: #f3f4f6; border-radius: 10px; padding: 12px 16px;}
-.hero {text-align: center; border-bottom: 3px double #3b5b8c; margin-bottom: 30px;}
-    .stApp .hero h1, .stApp [data-testid="stMain"] .hero p {text-align: center;}
-    .stApp [data-testid="stMain"] .hero p.org {color: #3b5b8c; font-weight: 600;
-        letter-spacing: 0; margin: 0 0 6px;}
-    .stTabs [data-baseweb="tab-list"] {justify-content: center;}
+    [data-testid="stMetric"], [data-testid="stExpander"] details {
+        background: #fff;
+        border: 1px solid #e5e7eb !important;
+        border-radius: 10px;
+    }
+    [data-testid="stMetric"] {
+        padding: 14px 18px;
+    }
 
-    .stApp .katex, .stApp .katex * {direction: ltr !important;}
-    .stApp [data-testid="stSidebar"] .side-title {background: #3b5b8c; color: #fff;
-        text-align: center; font-weight: 700; border-radius: 8px; padding: 6px; margin: 6px 0;}
-    .grid {display: flex; flex-direction: column; gap: 4px; direction: ltr;}
-    .cell {display: flex; justify-content: space-between; align-items: center; gap: 8px;
-        background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 6px;
-        padding: 3px 8px; overflow-x: auto;}
-    .stApp [data-testid="stSidebar"] .cell span {direction: ltr; white-space: nowrap;
-        font-family: monospace; font-size: .75rem;}
-    .stApp [data-testid="stSidebar"] .cell span.name {color: #3b5b8c; font-weight: 700;}
+    .result {
+        direction: rtl;
+        text-align: right;
+        font-size: 1.3rem;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        word-break: break-word;
+        color: #1f2937;
+    }
 
-    /* hide the whole sidebar when it is collapsed */
-    .stApp [data-testid="stSidebar"][aria-expanded="false"],
-    .stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stSidebar"],
-    .stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stSidebar"]
-        {display: none !important;}
+    /* صناديق التنبيه والخطأ والنجاح: تباين واضح في الوضعين الفاتح والمظلم */
+    [data-testid="stAlert"] {
+        border-radius: 10px !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+    }
+    [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stAlert"] span,
+    [data-testid="stAlert"] div {
+        color: inherit !important;
+    }
+    div[data-baseweb="notification"][kind="error"],
+    [data-testid="stAlert"][data-baseweb="notification"] {
+        background-color: #fee2e2 !important;
+        border-color: #dc2626 !important;
+        color: #7f1d1d !important;
+    }
+    div[data-baseweb="notification"][kind="info"] {
+        background-color: #dbeafe !important;
+        border-color: #2563eb !important;
+        color: #1e3a8a !important;
+    }
+    div[data-baseweb="notification"][kind="warning"] {
+        background-color: #fef3c7 !important;
+        border-color: #d97706 !important;
+        color: #78350f !important;
+    }
+    div[data-baseweb="notification"][kind="positive"] {
+        background-color: #dcfce7 !important;
+        border-color: #16a34a !important;
+        color: #14532d !important;
+    }
+
+    [data-testid="stSidebar"] {
+        background: #fff;
+        border-left: 1px solid #e5e7eb;
+    }
+    .stApp [data-testid="stSidebar"] :is(h2, h3, p, label, span) {
+        color: #1f2937;
+    }
+    .stApp .katex, .stApp .katex * {
+        direction: ltr !important;
+    }
+    .stApp [data-testid="stSidebar"] .side-title {
+        background: #3b5b8c;
+        color: #fff;
+        text-align: center;
+        font-weight: 700;
+        border-radius: 8px;
+        padding: 6px;
+        margin: 6px 0;
+    }
+    .grid {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        direction: ltr;
+    }
+    .cell {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        background: #f3f4f6;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 3px 8px;
+        overflow-x: auto;
+    }
+    .stApp [data-testid="stSidebar"] .cell span {
+        direction: ltr;
+        white-space: nowrap;
+        font-family: monospace;
+        font-size: .75rem;
+    }
+    .stApp [data-testid="stSidebar"] .cell span.name {
+        color: #3b5b8c;
+        font-weight: 700;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -183,8 +340,6 @@ if st.button("إخفاء واسترجاع", type="primary"):
         received = received[:-1]
     rejected = False
 
-
-
     with tab3:
         try:
             recovered = m.geometric_decode(received, length)
@@ -216,13 +371,10 @@ if st.button("إخفاء واسترجاع", type="primary"):
         if rejected:
             st.info("لا يوجد رسم: رُفضت البيانات.")
         else:
-            import matplotlib.pyplot as plt
-            from collections import Counter
-
             grp = [padded_bits[i:i + m.k] for i in range(0, len(padded_bits), m.k)]
             counts = Counter(grp)
             labels = list(m.CODEBOOK.keys())
-            colors = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#000000"] * len(labels)
+            colors = ["#38BDF8", "#FBBF24", "#34D399", "#C084FC", "#FB7185", "#60A5FA", "#A3E635", "#F97316"] * len(labels)
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8))
 
             for ax, fn, title in (
@@ -231,10 +383,22 @@ if st.button("إخفاء واسترجاع", type="primary"):
             ):
                 for g, c in counts.items():
                     p = fn(m.CODEBOOK[g])
-                    ax.scatter(p.real, p.imag, s=60 + 50 * c,
-                               color=colors[labels.index(g)], alpha=0.85)
-                    ax.annotate(f"{g} x{c}", (p.real, p.imag),
-                                textcoords="offset points", xytext=(8, 8), fontsize=9)
+                    ax.scatter(
+                        p.real,
+                        p.imag,
+                        s=60 + 50 * c,
+                        color=colors[labels.index(g)],
+                        alpha=0.9,
+                        edgecolors="#1e293b",
+                        linewidths=0.6,
+                    )
+                    ax.annotate(
+                        f"{g} x{c}",
+                        (p.real, p.imag),
+                        textcoords="offset points",
+                        xytext=(8, 8),
+                        fontsize=9,
+                    )
                 ax.set_title(title, fontweight="bold", color="#1f2937")
                 ax.spines[["top", "right"]].set_visible(False)
                 ax.set_xlabel("Re")
@@ -244,8 +408,14 @@ if st.button("إخفاء واسترجاع", type="primary"):
                 ax.grid(alpha=0.3)
 
             if noise:
-                ax2.scatter([p.real for p in received], [p.imag for p in received],
-                            color="black", marker="x", s=25, label="received (noisy)")
+                ax2.scatter(
+                    [p.real for p in received],
+                    [p.imag for p in received],
+                    color="black",
+                    marker="x",
+                    s=25,
+                    label="received (noisy)",
+                )
                 ax2.legend(fontsize=8)
 
             fig.tight_layout()
