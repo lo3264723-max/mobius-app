@@ -222,8 +222,7 @@ if st.button("إخفاء واسترجاع", type="primary"):
             grp = [padded_bits[i:i + m.k] for i in range(0, len(padded_bits), m.k)]
             counts = Counter(grp)
             labels = list(m.CODEBOOK.keys())
-            colors = ["#3b5b8c", "#7a9cc6", "#8a8f98", "#b08968", "#5f8575", "#9d7a9a", "#c2a14d", "#4b5563"] * len(labels)
-
+            colors = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#000000"] * len(labels)
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8))
 
             for ax, fn, title in (
